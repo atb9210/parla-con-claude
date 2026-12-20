@@ -1,0 +1,7 @@
+piper/
+*.onnx
+*.wav
+*.log
+__pycache__/
+.venv/
+.DS_Store
