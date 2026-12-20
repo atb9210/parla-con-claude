@@ -8,39 +8,63 @@
 | | |
 |---|---|
 | **Problema** | Lavorare con Claude Code a voce, senza plugin a pagamento né app che premono tasti al posto tuo. |
-| **Soluzione** | Uno script ascolta il microfono, trascrive con Whisper locale e scrive nel pane tmux di Claude. Un hook `Stop` legge la risposta con la voce Piper. |
+| **Soluzione** | Un hook `Stop` legge ogni risposta di Claude con la voce Piper. In più, un ascolto opzionale trascrive il microfono con Whisper e scrive nel pane tmux. |
 | **Stato** | Prototipo. Funziona su macOS; da ottimizzare. |
 | **Tecnologie** | Python (`sounddevice`, `numpy`), bash, tmux, Whisper (server locale), Piper (voce italiana `it_IT-paola-medium`), Kokoro come ripiego. |
 
 ## Come funziona
 
+Due parti **indipendenti**. La lettura funziona da sola, senza tmux.
+
 ```
-microfono → ascolta.py → Whisper (HTTP locale) → tmux send-keys → Claude Code
+LETTURA (hook Stop, nessun tmux)
 Claude Code → hook Stop → leggi-risposta.sh → Piper (HTTP locale) → afplay
+
+ASCOLTO (opzionale, richiede tmux)
+microfono → ascolta.py → Whisper (HTTP locale) → tmux send-keys → Claude Code
 ```
 
-`ascolta.py` rileva la voce dal volume, ignora il microfono mentre Claude parla e non scrive se Claude aspetta una conferma. Dettagli in [ARCHITETTURA](docs/ARCHITETTURA.md).
+Se per parlare usi già un altro metodo (per esempio la dettatura di Claude Code), ti basta la lettura. Dettagli in [ARCHITETTURA](docs/ARCHITETTURA.md).
 
 ## Documenti
 
 - [PRODOTTO](docs/PRODOTTO.md): per chi, cosa fa, cosa resta fuori
 - [ARCHITETTURA](docs/ARCHITETTURA.md): flusso, moduli, scelte con il perché
+- [MARCHIO](docs/MARCHIO.md): nome, logo, proposte scartate
 - [WORKFLOW](docs/WORKFLOW.md): problemi incontrati, cause, correzioni
 - [scheda.pdf](docs/scheda.pdf): una pagina per chi non apre il codice
 
 ## Prova in locale
 
-Servono macOS, `tmux`, `claude`, Python 3 con `sounddevice` e `numpy`, un server Whisper compatibile con l'API OpenAI su `http://127.0.0.1:2022` (o `WHISPER_URL`) e Piper.
+### Lettura (Piper + hook), solo macOS
+Servono `uv`, `jq`, `curl`. Comandi provati sul venv in uso (Python 3.12, `piper-tts` 1.9.2); l'installazione da zero con questi passi non è stata rieseguita.
 
 ```bash
 git clone <questa-repo> ~/parla-con-claude && cd ~/parla-con-claude
-# 1. Piper in ./piper (venv con piper-tts + voce it_IT-paola-medium in piper/voci/)
-# 2. Hook Stop in ~/.claude/settings.json che esegue src/hook/leggi-risposta.sh
-# 3. Avvio
-src/voce.sh
+uv venv --python 3.12 piper/.venv
+uv pip install --python piper/.venv/bin/python "piper-tts[http]"
+mkdir -p piper/voci
+piper/.venv/bin/python -m piper.download_voices --download-dir piper/voci it_IT-paola-medium
+src/avvia-piper.sh          # server su 127.0.0.1:5005
 ```
 
-Variabili: `PARLA_DIR` (default `~/parla-con-claude`), `PYTHON`, `WHISPER_URL`. Spegnere la lettura: `touch ~/.parla-con-claude.off`.
+Poi aggiungi in `~/.claude/settings.json` l'hook (percorso assoluto della tua copia):
+
+```json
+"hooks": { "Stop": [ { "hooks": [ { "type": "command",
+  "command": "/percorso/parla-con-claude/src/hook/leggi-risposta.sh" } ] } ] }
+```
+
+Spegnere la lettura: `touch ~/.parla-con-claude.off` (riaccendi con `rm`).
+
+### Ascolto (opzionale)
+Servono anche `tmux`, `claude`, Python 3 con `sounddevice` e `numpy`, e un server Whisper compatibile con l'API OpenAI su `http://127.0.0.1:2022` (o `WHISPER_URL`). Non incluso.
+
+```bash
+src/voce.sh                 # tmux: Claude nella finestra 0, ascolto nella 1
+```
+
+Variabili: `PARLA_DIR` (default `~/parla-con-claude`), `PYTHON`, `WHISPER_URL`.
 
 > I percorsi sono stati resi configurabili copiando i sorgenti: **questa versione non è stata rieseguita**, controllata solo la sintassi.
 

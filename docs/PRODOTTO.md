@@ -2,7 +2,7 @@
 
 **Per chi:** chi usa Claude Code da terminale e vuole parlargli invece di scrivere.
 
-**Cosa fa**
+**Cosa fa** (due parti, usabili separatamente)
 - Ascolta il microfono e scrive la frase trascritta nella sessione Claude (tmux).
 - Legge ad alta voce l'ultima risposta di Claude, frase per frase.
 - Non risponde mai "sì" a un permesso per sbaglio: con un menu aperto non scrive.
